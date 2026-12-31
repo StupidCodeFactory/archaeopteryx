@@ -23,17 +23,21 @@ LONG_DESC
         template "#{CLI::CLIPS_DIR}/#{CLIP_TEMPLATE}", "#{CLI::CLIPS_DIR}/#{name}.rb"
       end
 
-      desc 'instrument', 'Generate boilerplate code to create an instrument'
-      method_options midi_channel: :numeric
-      def instrument
-        template "#{Commands::New::CLIPS_DIR}/#{CLIP_TEMPLATE}", "#{CLI::INSTRUMENT_DIR}/#{name}.rb"
+      desc 'instrument NAME', 'Generate boilerplate code to create an instrument'
+      method_option :midi_channel, type: :numeric, default: 0
+      def instrument(name)
+        assign_name!(name)
+        template "#{CLI::INSTRUMENTS_DIR}/#{INSTRUMENT_TEMPLATE}", "#{CLI::INSTRUMENTS_DIR}/#{name}.rb"
       end
-
 
       private
 
       def name
         @name
+      end
+
+      def midi_channel
+        options[:midi_channel]
       end
 
       def assign_name!(name)

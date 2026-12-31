@@ -108,7 +108,7 @@ module Archaeopteryx
 
     def redirect_output
       FileUtils.mkdir_p root.log_file.dirname
-      # FileUtils.touch root.log_file
+      FileUtils.touch root.log_file
       root.log_file.chmod(0o644)
       $stderr.reopen(root.log_file, 'a')
       $stdout.reopen($stderr)
@@ -116,15 +116,13 @@ module Archaeopteryx
     end
 
     def write_pid_file
-      if root.pid_file.exist?
-        check_pid
-      else
-        root.pid_file.open(::File::CREAT | ::File::EXCL | ::File::WRONLY) do |f|
-          f.write(Process.pid)
-        end
-        at_exit do
-          root.pid_file.delete if root.pid_file.exist?
-        end
+      check_pid
+      root.pid_dir.mkpath
+      root.pid_file.open(::File::CREAT | ::File::EXCL | ::File::WRONLY) do |f|
+        f.write(Process.pid)
+      end
+      at_exit do
+        root.pid_file.delete if root.pid_file.exist?
       end
     end
 
