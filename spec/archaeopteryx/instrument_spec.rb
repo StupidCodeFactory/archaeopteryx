@@ -39,6 +39,78 @@ RSpec.describe Archaeopteryx::Instrument do
     end
   end
 
+  describe 're-registering an edited instrument file' do
+    let(:registered) { described_class[:edited] }
+
+    before do
+      Archaeopteryx::Clip.register(:snare) { note 'D5', 16, [1] }
+      described_class.register(:edited, 0) { play 1..3, :drum }
+    end
+
+    after { described_class.instance_variable_get(:@registry).delete(:edited) }
+
+    def pitches(bar)
+      registered.generate_bar(bar).map { |note| note.on[1] }
+    end
+
+    it 'plays the new schedule' do
+      described_class.register(:edited, 0) { play 1..2, :snare }
+
+      expect([pitches(1), pitches(2)]).to all(eq([74]))
+    end
+
+    it 'plays the clip at its new length' do
+      described_class.register(:edited, 0) { play 1, :drum, length: 0.5 }
+      halved = registered.generate_bar(1).map(&:duration)
+      described_class.register(:edited, 0) { play 1, :drum }
+
+      expect(registered.generate_bar(1).map(&:duration)).to eq(halved.map { |duration| duration * 2 })
+    end
+
+    it 'silences bars the new schedule drops' do
+      described_class.register(:edited, 0) { play 1, :snare }
+
+      expect(registered.generate_bar(3)).to be_empty
+    end
+
+    it 'sends on the new channel' do
+      described_class.register(:edited, 5) { play 1, :drum }
+
+      expect(registered.generate_bar(1)).to all(have_attributes(channel: 5))
+    end
+
+    it 'sends to the new output' do
+      port = instance_double(RCoreMidi::Destination)
+      allow(RCoreMidi::Destination).to receive(:named).with('Port 2').and_return(port)
+
+      described_class.register(:edited, 0, output: 'Port 2') { play 1, :drum }
+
+      expect(registered.generate_bar(1)).to all(have_attributes(destination: port))
+    end
+
+    it 'keeps the previous schedule when the new definition raises' do
+      expect { described_class.register(:edited, 7) { play 1, :missing } }.to raise_error(ArgumentError)
+
+      expect(pitches(3)).to eq([76] * 4)
+    end
+
+    it 'keeps the previous schedule when the new output does not exist' do
+      allow(RCoreMidi::Destination).to receive(:named).with('Nowhere').and_raise(ArgumentError)
+
+      expect { described_class.register(:edited, 0, output: 'Nowhere') { play 1, :snare } }
+        .to raise_error(ArgumentError)
+
+      expect(pitches(1)).to eq([76] * 4)
+    end
+
+    it 'replays the latest definition when one of its clips reloads' do
+      described_class.register(:edited, 0) { play 1, :snare }
+      Archaeopteryx::Clip.register(:snare) { note 'A5', 16, [1] }
+
+      expect([pitches(1), registered.generate_bar(2)]).to eq([[81], []])
+    end
+  end
+
   describe 'sending to its own output' do
     let(:port) { instance_double(RCoreMidi::Destination) }
 

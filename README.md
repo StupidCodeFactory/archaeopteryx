@@ -46,6 +46,7 @@ arcx new my_set        # app skeleton; MIDI in/out default to IAC Driver Bus 1
 cd my_set && bundle install
 arcx connections       # list MIDI inputs and outputs with their unique IDs
 arcx generate clip drum
+arcx generate instrument bass --midi-channel 1   # channel defaults to 0
 arcx start             # wait for the clock (add -d to run in the background)
 arcx status            # in another shell: is the session running?
 arcx stop

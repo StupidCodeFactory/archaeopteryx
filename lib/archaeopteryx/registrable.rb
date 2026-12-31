@@ -14,11 +14,17 @@ module Archaeopteryx
       end
 
       klass.define_singleton_method :register do |*args, **options, &block|
-        # return self[args.first].load && self[args.first] if self[args.first]
-        klass.instance_variable_get(:@registry)[args.first] ||= new(*args, **options, &block)
-        klass.instance_variable_get(:@registry)[args.first].load(&block)
+        registry = klass.instance_variable_get(:@registry)
+        next registry[args.first].redefine(*args, **options, &block) if registry.key?(args.first)
+
+        registry[args.first] = new(*args, **options, &block)
+        registry[args.first].load(&block)
       end
 
+    end
+
+    def redefine(*, **, &block)
+      load(&block)
     end
 
     def load
