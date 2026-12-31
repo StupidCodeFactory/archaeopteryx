@@ -18,6 +18,14 @@ module Archaeopteryx
       self.off_timestamp = off_timestamp
     end
 
+    def pitch
+      note.to_midi
+    end
+
+    def duration
+      off_timestamp - on_timestamp
+    end
+
     def on
       [channel | NOTE_ON, note.to_midi, velocity]
     end

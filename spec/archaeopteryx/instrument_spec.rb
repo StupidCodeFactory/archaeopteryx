@@ -65,15 +65,15 @@ RSpec.describe Archaeopteryx::Instrument do
     describe '#play'  do
 
       it 'adds a clip to the instrument track' do
-        expect(track).to receive(:play).with(bar, clip, false)
+        expect(track).to receive(:play).with(bar, clip, false, length: 1)
 
         subject.play(bar, :drum)
       end
 
       it 'tells the track how far into a bar range each bar is' do
-        expect(track).to receive(:play).with(5, clip, false, 0).ordered
-        expect(track).to receive(:play).with(6, clip, false, 1).ordered
-        expect(track).to receive(:play).with(7, clip, false, 2).ordered
+        expect(track).to receive(:play).with(5, clip, false, 0, length: 1).ordered
+        expect(track).to receive(:play).with(6, clip, false, 1, length: 1).ordered
+        expect(track).to receive(:play).with(7, clip, false, 2, length: 1).ordered
 
         subject.play(5..7, :drum)
       end

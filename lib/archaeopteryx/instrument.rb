@@ -21,15 +21,17 @@ module Archaeopteryx
       Archaeopteryx::Application.config.logger.info msg
     end
 
-    def play(bar, clip_name, enable_probability = false)
+    def play(bar, clip_name, enable_probability = false, length: 1)
+      raise ArgumentError, "length: must be a positive number, got #{length.inspect}" unless NoteLength.positive?(length)
+
       clp = clip(clip_name)
       clp.add_observer(self)
       if bar.is_a? Range
         bar.each do |bar_index|
-          track.play(bar_index, clp, enable_probability, bar_index - bar.min)
+          track.play(bar_index, clp, enable_probability, bar_index - bar.min, length: length)
         end
       else
-        track.play(bar, clp, enable_probability)
+        track.play(bar, clp, enable_probability, length: length)
       end
     end
 

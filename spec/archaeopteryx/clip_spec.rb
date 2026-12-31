@@ -23,7 +23,7 @@ RSpec.describe Archaeopteryx::Clip do
     let(:beat_resolution) { 16 }
 
     it 'parses RythmSequence' do
-      expect(Archaeopteryx::RythmSequence).to receive(:new).with(pitch, beat_resolution, notes, nil).and_return(rythm_sequence)
+      expect(Archaeopteryx::RythmSequence).to receive(:new).with(pitch, beat_resolution, notes, nil, length: nil, gate: nil).and_return(rythm_sequence)
       subject.note(pitch, beat_resolution, notes)
 
       expect(subject.rythm_sequences).to eq([rythm_sequence])

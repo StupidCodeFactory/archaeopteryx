@@ -79,6 +79,25 @@ Each step is the probability that the note plays, from 0.0 to 1.0. Probability
 only applies when the instrument enables it (see below). Otherwise any value
 above 0 plays.
 
+Notes last one 16th unless you give a length, counted in 16ths, or a gate:
+
+```ruby
+note 'A1', 16, bass, length: 2                      # every note lasts an 8th
+note 'A1', 16, bass, length: [2, 0.5]               # one length per step, wrapping
+note 'A1', 16, hat,  length: 0.2..0.85              # a random length for each note
+note 'A1', 16, hat,  length: ->(step) { walker.at(step) } # your own code
+note 'A1', 16, bass, gate: 0.6                      # 60% of the gap before the next hit
+note 'A1', 16, bass, gate: :legato                  # held until the next hit
+```
+
+`chord` takes `length:` and `gate:` too, and `gate:` accepts the same lists,
+ranges and code. The gate looks at the next hit of the same `note` or `chord`
+line. For the last hit of a bar, that is the first hit of the line in the next
+bar. A note longer than a 16th is released one clock tick before its pitch
+plays again on the same instrument, so its note-off never cuts the new note.
+Pitches that a later bar takes from `follow` are not known ahead, so they are
+not part of that check. The longest note is 64 bars.
+
 `modulate` plays one voice-led chord per bar, taking you to another key
 through a pivot chord:
 
@@ -96,6 +115,7 @@ end
 Archaeopteryx::Instrument.register :keys, 0 do   # MIDI channel 1
   play 1..8, :progression           # bars 1 to 8
   play 9..16, :pads, true           # true enables the step probabilities
+  play 17..24, :progression, length: 0.5   # every note at half its length
 end
 ```
 
