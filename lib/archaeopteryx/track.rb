@@ -16,10 +16,11 @@ module Archaeopteryx
 
       return [] unless clip
 
-      notes = clip.rythm_sequences_for(bar_offset, bar).flat_map do |rythm_sequence|
-        rythm_sequence.generate(enable_probability, channel, length_scale)
+      events = clip.rythm_sequences_for(bar_offset, bar).flat_map do |sequence|
+        events_from(sequence, enable_probability, length_scale)
       end
-      release_before_same_pitch(notes, bar)
+      release_before_same_pitch(clip.humanized(events.grep(Note)), bar)
+      events
     end
 
     def play(bar, clip, enable_probability, bar_offset = 0, length: 1)
@@ -34,8 +35,14 @@ module Archaeopteryx
 
     attr_accessor :notifiers
 
+    def events_from(sequence, enable_probability, length_scale)
+      return sequence.generate(enable_probability, channel) if length_scale == 1
+
+      sequence.generate(enable_probability, channel, length_scale)
+    end
+
     def release_before_same_pitch(notes, bar)
-      return notes if notes.empty?
+      return if notes.empty?
 
       hits = notes + first_notes_after(bar, notes.map(&:off_timestamp).max)
       notes.each do |note|
@@ -61,7 +68,10 @@ module Archaeopteryx
     def first_notes_after(bar, latest_release)
       (1..bars_reached_by(latest_release)).flat_map do |bars_ahead|
         clip, _enable_probability, bar_offset = bars[bar + bars_ahead]
-        clip ? clip.rythm_sequences_for(bar_offset).flat_map { |sequence| sequence.first_notes(bars_ahead) } : []
+        next [] unless clip
+
+        fixed_lines = clip.fixed_sequences_for(bar_offset, bar + bars_ahead).grep(RythmSequence)
+        fixed_lines.flat_map { |line| line.first_notes(bars_ahead) }
       end
     end
 

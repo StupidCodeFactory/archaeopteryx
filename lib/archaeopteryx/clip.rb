@@ -1,6 +1,9 @@
 require 'observer'
 require 'musicalism'
+require 'archaeopteryx/humanization'
 require 'archaeopteryx/notifier'
+require 'archaeopteryx/send_throw'
+require 'archaeopteryx/sweep'
 
 module Archaeopteryx
   class Clip
@@ -8,7 +11,7 @@ module Archaeopteryx
     include Archaeopteryx::Registrable
 
     CHORD_ON_FIRST_STEP = ([1] + [0] * 15).freeze
-    DEFINITION = %i[@rythm_sequences @bars @followed_journey @key].freeze
+    DEFINITION = %i[@rythm_sequences @bars @followed_journey @humanization @key].freeze
     MISSING_KEY_MESSAGE = "set the clip key first, e.g. key 'C major'".freeze
 
     attr_reader :rythm_sequences, :name, :notifier
@@ -42,13 +45,41 @@ module Archaeopteryx
       end
     end
 
+    def cc(number, values, **options)
+      rythm_sequences << ControlLane.stepped(number, values, **options)
+    end
+
+    def ramp(from, to, steps = DurationCalculator::STEPS_PER_BAR)
+      Array.new(steps) { |step| from + ((to - from) * step / [steps - 1.0, 1.0].max) }
+    end
+
+    def sweep(number, **options)
+      rythm_sequences << Sweep.new(number, **options)
+    end
+
+    def throw_send(number, steps:, value: 127, closed: 0, hold: 2, channel: nil)
+      rythm_sequences << ControlLane.new(number, SendThrow.new(steps, value:, closed:, hold:).points, channel:)
+    end
+
+    def humanize(**options)
+      self.humanization = Humanization.new(**options)
+    end
+
+    def humanized(notes)
+      humanization ? humanization.apply(notes) : notes
+    end
+
     def follow(journey_name, &block)
       self.followed_journey = [journey_name, block]
     end
 
     def rythm_sequences_for(bar_offset, song_bar = nil)
+      fixed_sequences_for(bar_offset, song_bar) + bound_to_bar(journey_sequences_for(song_bar), bar_offset, song_bar)
+    end
+
+    def fixed_sequences_for(bar_offset, song_bar = nil)
       fixed_sequences = bars.empty? ? rythm_sequences : rythm_sequences + bars[bar_offset % bars.size]
-      fixed_sequences + journey_sequences_for(song_bar)
+      bound_to_bar(fixed_sequences, bar_offset, song_bar)
     end
 
     def load(&block)
@@ -62,7 +93,7 @@ module Archaeopteryx
 
     private
 
-    attr_accessor :generator, :block, :bars, :followed_journey
+    attr_accessor :generator, :block, :bars, :followed_journey, :humanization
     attr_writer :rythm_sequences, :name, :notifier
 
     def keep_definition_on_failure
@@ -77,7 +108,12 @@ module Archaeopteryx
       self.rythm_sequences = []
       self.bars = []
       self.followed_journey = nil
+      self.humanization = nil
       @key = nil
+    end
+
+    def bound_to_bar(sequences, bar_offset, song_bar)
+      sequences.map { |sequence| sequence.respond_to?(:at_bar) ? sequence.at_bar(bar_offset, song_bar) : sequence }
     end
 
     def journey_sequences_for(song_bar)
