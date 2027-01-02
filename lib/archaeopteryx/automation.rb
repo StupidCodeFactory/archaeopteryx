@@ -1,5 +1,6 @@
 require 'archaeopteryx/ramp'
 require 'archaeopteryx/registrable'
+require 'archaeopteryx/song'
 
 module Archaeopteryx
   class Automation
@@ -7,7 +8,8 @@ module Archaeopteryx
 
     Lane = Data.define(:number, :channel)
 
-    Move = Data.define(:lane, :bars, :from, :to, :curve) do
+    Move = Data.define(:lane, :place, :wanted_bars, :from, :to, :curve) do
+      def bars = Song.bars_of(place, wanted_bars)
       def covers?(bar) = bars.cover?(bar)
 
       def points(bar)
@@ -31,9 +33,9 @@ module Archaeopteryx
         @lanes[name] = Lane.new(number: cc, channel:)
       end
 
-      def move(lane_name, bars, value = nil, curve: 1, **ramp)
+      def move(lane_name, place, value = nil, curve: 1, bars: nil, **ramp)
         from, to = ends_of(value || ramp)
-        @moves << Move.new(lane: lane_named(lane_name), bars: bars.is_a?(Integer) ? bars..bars : bars, from:, to:, curve:)
+        @moves << Move.new(lane: lane_named(lane_name), place:, wanted_bars: bars, from:, to:, curve:)
       end
 
       private

@@ -3,6 +3,7 @@ require 'musicalism'
 require 'archaeopteryx/humanization'
 require 'archaeopteryx/notifier'
 require 'archaeopteryx/send_throw'
+require 'archaeopteryx/song'
 require 'archaeopteryx/sweep'
 
 module Archaeopteryx
@@ -11,7 +12,7 @@ module Archaeopteryx
     include Archaeopteryx::Registrable
 
     CHORD_ON_FIRST_STEP = ([1] + [0] * 15).freeze
-    DEFINITION = %i[@rythm_sequences @bars @followed_journey @humanization @key].freeze
+    DEFINITION = %i[@rythm_sequences @bars @followed_journey @arranged_lines @humanization @key].freeze
     MISSING_KEY_MESSAGE = "set the clip key first, e.g. key 'C major'".freeze
 
     attr_reader :rythm_sequences, :name, :notifier
@@ -73,8 +74,13 @@ module Archaeopteryx
       self.followed_journey = [journey_name, block]
     end
 
+    def each_bar(&block)
+      self.arranged_lines = block
+    end
+
     def rythm_sequences_for(bar_offset, song_bar = nil)
-      fixed_sequences_for(bar_offset, song_bar) + bound_to_bar(journey_sequences_for(song_bar), bar_offset, song_bar)
+      sequences_of_the_bar = journey_sequences_for(song_bar) + arranged_sequences_for(song_bar)
+      fixed_sequences_for(bar_offset, song_bar) + bound_to_bar(sequences_of_the_bar, bar_offset, song_bar)
     end
 
     def fixed_sequences_for(bar_offset, song_bar = nil)
@@ -93,7 +99,7 @@ module Archaeopteryx
 
     private
 
-    attr_accessor :generator, :block, :bars, :followed_journey, :humanization
+    attr_accessor :generator, :block, :bars, :followed_journey, :arranged_lines, :humanization
     attr_writer :rythm_sequences, :name, :notifier
 
     def keep_definition_on_failure
@@ -108,6 +114,7 @@ module Archaeopteryx
       self.rythm_sequences = []
       self.bars = []
       self.followed_journey = nil
+      self.arranged_lines = nil
       self.humanization = nil
       @key = nil
     end
@@ -124,11 +131,17 @@ module Archaeopteryx
       sequences_played_in(bar.key) { instance_exec(bar.key, bar, &block) }
     end
 
-    def sequences_played_in(journey_key)
+    def arranged_sequences_for(song_bar)
+      return [] unless arranged_lines && song_bar
+
+      sequences_played_in(key) { instance_exec(Song.at(song_bar), &arranged_lines) }
+    end
+
+    def sequences_played_in(bar_key)
       fixed_sequences = rythm_sequences
       fixed_key = @key
       self.rythm_sequences = []
-      @key = journey_key
+      @key = bar_key
       yield
       rythm_sequences
     ensure

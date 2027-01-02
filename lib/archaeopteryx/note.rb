@@ -41,6 +41,10 @@ module Archaeopteryx
       self.off_timestamp = off_timestamp + shift
     end
 
+    def scale_velocity(factor)
+      self.velocity = (velocity * factor).round.clamp(1, 127)
+    end
+
     def ==(other)
       !!(note == other.note && velocity == other.velocity)
     end

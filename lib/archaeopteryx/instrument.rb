@@ -1,3 +1,5 @@
+require 'archaeopteryx/fade'
+require 'archaeopteryx/song'
 require 'archaeopteryx/track'
 require 'observer'
 module Archaeopteryx
@@ -21,17 +23,16 @@ module Archaeopteryx
       Archaeopteryx::Application.config.logger.info msg
     end
 
-    def play(bar, clip_name, enable_probability = false, length: 1)
+    def play(place, clip_name, enable_probability = false, length: 1, bars: nil, fade_in: 0, fade_out: 0, fade_floor: 0.7)
       raise ArgumentError, "length: must be a positive number, got #{length.inspect}" unless NoteLength.positive?(length)
+      raise ArgumentError, 'bars: picks bars of a named section' if bars && !place.is_a?(Symbol)
 
       clp = clip(clip_name)
       clp.add_observer(self)
-      if bar.is_a? Range
-        bar.each do |bar_index|
-          scheduled_track.play(bar_index, clp, enable_probability, bar_index - bar.min, length: length)
-        end
-      else
-        scheduled_track.play(bar, clp, enable_probability, length: length)
+      song_bars = Song.bars_of(place, bars)
+      fade = Fade.new(song_bars, fade_in:, fade_out:, floor: fade_floor)
+      schedule_bars(song_bars, fade_in) do |bar, offset|
+        scheduled_track.play(bar, clp, enable_probability, offset, length:, **loudness(fade, bar))
       end
     end
 
@@ -51,6 +52,19 @@ module Archaeopteryx
 
     attr_accessor :channel, :file, :block, :destination, :staged_track
     attr_writer :tracks, :name, :track
+
+    def schedule_bars(song_bars, fade_in)
+      first = song_bars.begin
+      return song_bars.each { |bar| yield bar, bar - first } if song_bars.end
+
+      (first...first + fade_in).each { |bar| yield bar, bar - first }
+      yield (first + fade_in).., fade_in
+    end
+
+    def loudness(fade, bar)
+      velocity = fade.at(bar.is_a?(Range) ? bar.begin : bar)
+      velocity == 1 ? {} : { velocity: }
+    end
 
     def track
       @track ||= Track.new(channel)
