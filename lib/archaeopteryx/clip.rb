@@ -8,6 +8,7 @@ module Archaeopteryx
     include Archaeopteryx::Registrable
 
     CHORD_ON_FIRST_STEP = ([1] + [0] * 15).freeze
+    DEFINITION = %i[@rythm_sequences @bars @followed_journey @key].freeze
     MISSING_KEY_MESSAGE = "set the clip key first, e.g. key 'C major'".freeze
 
     attr_reader :rythm_sequences, :name, :notifier
@@ -50,9 +51,11 @@ module Archaeopteryx
     end
 
     def load(&block)
-      forget_definition
+      keep_definition_on_failure do
+        forget_definition
+        instance_eval(&block)
+      end
       changed
-      instance_eval(&block)
       notify_observers(self)
     end
 
@@ -60,6 +63,14 @@ module Archaeopteryx
 
     attr_accessor :generator, :block, :bars, :followed_journey
     attr_writer :rythm_sequences, :name, :notifier
+
+    def keep_definition_on_failure
+      previous = DEFINITION.to_h { |variable| [variable, instance_variable_get(variable)] }
+      yield
+    rescue ScriptError, StandardError
+      previous.each { |variable, value| instance_variable_set(variable, value) }
+      raise
+    end
 
     def forget_definition
       self.rythm_sequences = []
