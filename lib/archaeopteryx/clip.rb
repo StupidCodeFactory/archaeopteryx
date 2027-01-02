@@ -24,15 +24,16 @@ module Archaeopteryx
       @key = Musicalism::Key.coerce(name)
     end
 
-    def note(pitch_or_degree, beat_resolution, probabilities, velocity: nil, length: nil, gate: nil)
+    def note(pitch_or_degree, beat_resolution, probabilities, velocity: nil, length: nil, gate: nil, **feel)
       rythm_sequences << RythmSequence.new(pitch_name(pitch_or_degree), beat_resolution, probabilities, velocity,
-                                           length: length, gate: gate)
+                                           length: length, gate: gate, **feel)
     end
 
-    def chord(chord_or_numeral, beat_resolution, probabilities, inversion: 0, velocity: nil, length: nil, gate: nil)
+    def chord(chord_or_numeral, beat_resolution, probabilities, inversion: 0, velocity: nil, length: nil, gate: nil,
+              **feel)
       chord = musicalism_chord(chord_or_numeral, inversion)
       rythm_sequences << RythmSequence.new(pitch_names(chord), beat_resolution, probabilities, velocity,
-                                           length: length, gate: gate)
+                                           length: length, gate: gate, **feel)
     end
 
     def modulate(to:, via: nil, beat_resolution: 16, rhythm: CHORD_ON_FIRST_STEP, voice_leading: true)

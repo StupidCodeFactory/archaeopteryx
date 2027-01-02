@@ -8,11 +8,11 @@ module Archaeopteryx
       value.is_a?(Numeric) && value.real? && value.positive? && value.finite?
     end
 
-    def initialize(length: nil, gate: nil)
+    def initialize(length: nil, gate: nil, default: 1)
       raise ArgumentError, EITHER_MESSAGE if length && gate
 
       self.gated = !gate.nil?
-      self.lane = gate || length || 1
+      self.lane = gate || length || default
       raise ArgumentError, invalid_message unless valid?(lane)
     end
 

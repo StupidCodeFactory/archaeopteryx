@@ -64,8 +64,9 @@ module Archaeopteryx
 
     def resume_at(tick)
       self.pending_notes = []
-      prepare_bar(bar_at(tick))
-      pending_notes.reject! { |note| note.on_tick < tick }
+      bar = bar_at(tick)
+      prepare_bar(bar)
+      pending_notes.reject! { |note| note.on_tick < tick } unless tick == first_tick_of(bar)
     end
 
     def prepare_bar(bar)

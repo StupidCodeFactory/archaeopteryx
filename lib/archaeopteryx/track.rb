@@ -3,6 +3,8 @@ require 'archaeopteryx/notifier'
 
 module Archaeopteryx
   class Track
+    ROUNDING_NANOSECONDS = 2
+
     attr_accessor :channel
 
     def initialize(channel)
@@ -33,15 +35,23 @@ module Archaeopteryx
     attr_accessor :notifiers
 
     def release_before_same_pitch(notes, bar)
-      long_notes = notes.select { |note| note.duration > duration_calculator.sixteenth.round }
-      return notes if long_notes.empty?
+      return notes if notes.empty?
 
-      hits = notes + first_notes_after(bar, long_notes.map(&:off_timestamp).max)
-      long_notes.each do |note|
+      hits = notes + first_notes_after(bar, notes.map(&:off_timestamp).max)
+      notes.each do |note|
         next_hit = next_hit_of_same_pitch(note, hits)
-        note.off_timestamp = [note.off_timestamp, next_hit - duration_calculator.tick.round].min if next_hit
+        note.off_timestamp = release_before(next_hit, note) if next_hit && runs_into?(next_hit, note)
       end
-      notes
+    end
+
+    def runs_into?(next_hit, note)
+      note.duration > duration_calculator.sixteenth.round || note.off_timestamp - next_hit > ROUNDING_NANOSECONDS
+    end
+
+    def release_before(next_hit, note)
+      one_tick_before = next_hit - duration_calculator.tick.round
+      halfway = (note.on_timestamp + next_hit) / 2
+      [note.off_timestamp, [one_tick_before, halfway].max].min
     end
 
     def next_hit_of_same_pitch(note, hits)

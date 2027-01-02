@@ -175,6 +175,13 @@ RSpec.describe Archaeopteryx::Client do
       expect(sent).to eq([[[second_beat_sent_three_ticks_ahead], host_time_of(405)]])
     end
 
+    it 'plays an early downbeat when continuing from the start of its bar' do
+      allow(live).to receive(:generate_beats).and_return([note_at(38, on_tick: -1, off_tick: 5)])
+      play_ticks([480])
+
+      expect(sent.flat_map(&:first)).to contain_exactly(have_attributes(on: [0x90, 38, 90], on_timestamp: 0))
+    end
+
     it 'plays the bar it resumes on when continuing from a downbeat' do
       play_ticks([480])
 
