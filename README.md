@@ -76,11 +76,15 @@ Archaeopteryx::Clip.register :progression do
 end
 ```
 
+The second argument is the number of steps per bar: 16 for 16ths, 32 for
+32nds, 12 for 8th note triplets, 24 for 16th triplets.
+
 Each step is the probability that the note plays, from 0.0 to 1.0. Probability
 only applies when the instrument enables it (see below). Otherwise any value
 above 0 plays.
 
-Notes last one 16th unless you give a length, counted in 16ths, or a gate:
+Notes last one 16th, or one step when steps are shorter than that, unless you
+give a length, counted in 16ths, or a gate:
 
 ```ruby
 note 'A1', 16, bass, length: 2                      # every note lasts an 8th
@@ -98,6 +102,13 @@ bar. A note longer than a 16th is released one clock tick before its pitch
 plays again on the same instrument, so its note-off never cuts the new note.
 Pitches that a later bar takes from `follow` are not known ahead, so they are
 not part of that check. The longest note is 64 bars.
+
+Two more options move the hits off the grid, on `note` and `chord`:
+
+```ruby
+note 'F#2', 16, hat, swing: 0.2     # every other step is late by 20% of a step (0.33 is a triplet)
+note 'D2', 16, snare, shift: 0.1    # every hit is late by a tenth of a 16th (negative is early)
+```
 
 `modulate` plays one voice-led chord per bar, taking you to another key
 through a pivot chord:
@@ -121,7 +132,113 @@ end
 ```
 
 Save either file while the session runs, and it is reloaded in place. The
-next bar to be prepared uses the new version.
+next bar to be prepared uses the new version. If a file is broken, the error is
+logged and the previous version of its clip or instrument keeps playing. If a
+clip fails while a bar is generated, only the instrument playing it is silent
+for that bar.
+
+### Grooves
+
+A groove moves swing, velocity and note length along three independent walkers
+on an infinity curve (a lemniscate), so the feel drifts instead of repeating:
+
+```ruby
+Archaeopteryx::Groove.register :hat,
+                               swing: 0.02..0.1,      # delay of every other step, as a share of a step
+                               velocity: 0.8..1.0,    # multiplies the velocity
+                               length: 0.3..0.8,      # note length, in steps
+                               laps: { swing: 13, velocity: 8, length: 5 } # bars per lap of the curve
+
+Archaeopteryx::Clip.register :hats do
+  note 'F#2', 16, [1] * 16, groove: :hat
+end
+```
+
+`phases:` sets where each walker starts, in radians. Hits lean toward
+`swing_point:` (an angle on the curve, 0 is the top of the ranges) by `bias:`
+(0 to 1), scatter by `spread:`, and get jitter from two smaller curves scaled
+by `jitter:` and 1/phi. `pull:` pushes or drags each hit by up to that many
+clock ticks. A `length:` or `gate:` on the note wins over the groove's length.
+
+### Evolving patterns
+
+`evolve:` lets a line vary its own pattern as the song plays:
+
+```ruby
+note 'A1', 16, bass, evolve: { every: 4, drift: 0.25 }
+```
+
+Every 4 bars it tries one small change: move a hit to the next step, add one or
+drop one. The change is kept, and the next one builds on it, only if at most a
+quarter of the steps differ from what you wrote and the number of hits stays
+within 25% (or one hit). Steps on the beat never change. The same `seed:`
+(default 1) gives the same evolution, so saving the file does not restart it.
+
+### Effects and automation
+
+Control changes are written like notes. Values go from 0 to 127:
+
+```ruby
+Archaeopteryx::Clip.register :skank do
+  note 'A3', 16, [0, 0, 0, 0, 1, 0, 0, 0] * 2
+  cc 74, [20, nil, 80, nil]                        # one value per 16th, nil sends nothing
+  cc 74, ramp(0, 127), channel: 2                  # a ramp over the bar, on another channel
+  sweep 71, from: 10, to: 110, bars: 8, curve: 2   # over 8 bars, slow start
+  throw_send 20, steps: [4, 12], value: 110        # open a send for a hit, close it two 16ths later
+  humanize velocity: 6, timing: 3                  # random velocity, and milliseconds, either way
+end
+```
+
+An automation moves lanes over the song, whatever the clips play:
+
+```ruby
+# clips/intro_fx.rb
+Archaeopteryx::Automation.register :intro do       # output: 'Port 1' picks another MIDI output
+  lane :verb, cc: 22, channel: 2
+  move :verb, 1..4, 118                            # hold
+  move :verb, 5..22, 118 => 10, curve: 0.7         # ramp
+  move :verb, :drop, 0                             # over a whole section (see below)
+end
+```
+
+While a lane moves, control changes that clips send to the same controller and
+channel are left out. When two moves cover the same bar, the last one wins.
+
+### Sections
+
+Name the parts of the song once, and use the names instead of bar numbers:
+
+```ruby
+# clips/_song.rb
+Archaeopteryx::Song.arrange do
+  section :intro, 24    # bars
+  section :drop, 32
+  section :outro        # the last section can go on without an end
+end
+
+# instruments/drums.rb
+Archaeopteryx::Instrument.register :drums, 1 do
+  play :intro, :kick, bars: 13.., fade_in: 8       # from bar 13 of the intro
+  play :drop, :kick
+  play :outro, :kick, fade_in: 2
+end
+```
+
+Fades start or end at 70% of the velocity. `fade_floor:` changes that, and
+`fade_out:` fades before the end. Saving the arrangement moves every instrument
+and automation that uses it. In a clip, `each_bar` says where the song is:
+
+```ruby
+Archaeopteryx::Clip.register :snare do
+  each_bar do |song|
+    note 'D2', 16, song.last_bar? ? [1] * 16 : [0, 0, 0, 0, 1, 0, 0, 0] * 2
+    cc 74, 127 * song.progress if song.in?(:intro)
+  end
+end
+```
+
+`song` also has `section`, `bar` (from 1, in the section), `bars`, `song_bar`
+and `first_bar?`.
 
 ## How it works
 

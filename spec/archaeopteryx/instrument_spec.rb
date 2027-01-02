@@ -137,7 +137,7 @@ RSpec.describe Archaeopteryx::Instrument do
     describe '#play'  do
 
       it 'adds a clip to the instrument track' do
-        expect(track).to receive(:play).with(bar, clip, false, length: 1)
+        expect(track).to receive(:play).with(bar, clip, false, 0, length: 1)
 
         subject.play(bar, :drum)
       end

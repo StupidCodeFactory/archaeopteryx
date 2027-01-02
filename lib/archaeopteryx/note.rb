@@ -34,9 +34,21 @@ module Archaeopteryx
       [channel | NOTE_OFF, note.to_midi, 0]
     end
 
+    def nudge(velocity:, nanoseconds:)
+      shift = [nanoseconds, [-on_timestamp, 0].min].max
+      self.velocity = (self.velocity + velocity).round.clamp(1, 127)
+      self.on_timestamp = on_timestamp + shift
+      self.off_timestamp = off_timestamp + shift
+    end
+
+    def scale_velocity(factor)
+      self.velocity = (velocity * factor).round.clamp(1, 127)
+    end
+
     def ==(other)
       !!(note == other.note && velocity == other.velocity)
     end
+
     private
     attr_writer :note, :velocity, :at_offset, :status_byte
 

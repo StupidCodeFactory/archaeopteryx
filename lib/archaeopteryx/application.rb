@@ -15,6 +15,8 @@ module Archaeopteryx
   end
 
   class Application
+    RUBY_FILES = /\.rb\z/
+
     attr_reader :connections
 
     def self.config
@@ -93,11 +95,16 @@ module Archaeopteryx
     attr_writer :root, :connections
 
     def listeners
-      @listeners ||= Listen.to(root.clips_dir, root.instruments_dir) do |modified, added, _removed|
-        (modified + added).flat_map.each do |file|
-          load file
-        end
+      @listeners ||= Listen.to(root.clips_dir, root.instruments_dir, only: RUBY_FILES) do |modified, added, _removed|
+        (modified + added).sort.each { |file| reload(file) }
       end
+    end
+
+    def reload(file)
+      load file
+      config.logger.info "reloaded #{File.basename(file)}"
+    rescue ScriptError, StandardError => e
+      config.logger.error "could not reload #{File.basename(file)}: #{e.class}: #{e.message}"
     end
 
     def wait_for_start
