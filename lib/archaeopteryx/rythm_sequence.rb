@@ -1,5 +1,6 @@
 require 'archaeopteryx/duration_calculator'
 require 'archaeopteryx/groove'
+require 'archaeopteryx/mutator'
 require 'archaeopteryx/note_length'
 require 'archaeopteryx/probability_generator'
 require 'archaeopteryx/step_grid'
@@ -10,7 +11,7 @@ module Archaeopteryx
     attr_reader :pitches, :probabilities
 
     def initialize(pitch, beat_resolution, probabilities, velocities = nil, length: nil, gate: nil, swing: 0, shift: 0,
-                   groove: nil)
+                   groove: nil, evolve: nil)
       self.pitches       = Array(pitch)
       self.step_grid     = StepGrid.new(beat_resolution, swing: swing, shift: shift)
       self.probabilities = probabilities
@@ -18,13 +19,14 @@ module Archaeopteryx
       self.note_length   = NoteLength.new(length: length, gate: gate, default: [1, step_grid.step_size].min)
       self.sets_length   = !(length || gate).nil?
       self.groove        = groove
+      self.mutator       = Mutator.new(probabilities, beat_resolution, **evolve) if evolve
       self.running_bar   = 1
     end
 
     def at_bar(_bar_offset, song_bar)
-      return self unless groove && song_bar
+      return self unless song_bar && (groove || mutator)
 
-      dup.tap { |sequence| sequence.running_bar = Timeline.running_bar(song_bar) }
+      dup.tap { |sequence| sequence.play_as_of(Timeline.running_bar(song_bar)) }
     end
 
     def generate(enable_probability, channel, length_scale = 1)
@@ -44,12 +46,15 @@ module Archaeopteryx
 
     protected
 
-    attr_accessor :running_bar
+    def play_as_of(bar)
+      self.running_bar = bar
+      self.probabilities = mutator.pattern_at(bar) if mutator
+    end
 
     private
 
     attr_writer :pitches, :probabilities
-    attr_accessor :step_grid, :velocities, :note_length, :sets_length, :groove
+    attr_accessor :step_grid, :velocities, :note_length, :sets_length, :groove, :mutator, :running_bar
 
     def feel_at(step)
       return Groove::STRAIGHT unless groove

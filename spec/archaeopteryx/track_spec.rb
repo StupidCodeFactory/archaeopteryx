@@ -58,6 +58,14 @@ RSpec.describe Archaeopteryx::Track do
         .to eq((1..40).map { |bar| other.generate(bar).map { |note| note.on[1] } })
     end
 
+    it "plays a set's own sequences and events, which know nothing of note lengths" do
+      event = Struct.new(:on, :off, :on_timestamp, :off_timestamp, :destination).new([0x90, 60, 1], [0x80, 60, 0], 0, 1)
+      homemade = Class.new { define_method(:generate) { |_enable_probability, _channel| [event] } }.new
+      subject.play(1, clip_with { rythm_sequences << homemade }, false)
+
+      expect(subject.generate(1)).to eq([event])
+    end
+
     it 'plays nothing on a bar without a clip' do
       expect(subject.generate(3)).to be_empty
     end
