@@ -8,7 +8,7 @@ module Archaeopteryx
     attr_reader :steps_per_bar, :step_size
 
     def initialize(steps_per_bar, swing: 0, shift: 0)
-      refuse("the steps per bar must be a positive number", steps_per_bar) unless NoteLength.positive?(steps_per_bar)
+      refuse('the steps per bar must be a positive number', steps_per_bar) unless NoteLength.positive?(steps_per_bar)
       refuse('swing: must be a share of a step, from 0 up to but not including 1', swing) unless within?(0...1, swing)
       refuse("shift: must be within #{FURTHEST_SHIFT} 16ths", shift) unless within?(-FURTHEST_SHIFT..FURTHEST_SHIFT, shift)
 
@@ -18,8 +18,10 @@ module Archaeopteryx
       @shift = shift
     end
 
-    def position(step)
-      ((step + (step.odd? ? @swing : 0)) * step_size) + @shift
+    def position(step, feel = Groove::STRAIGHT)
+      swung_step = step + (step.odd? ? @swing + feel.swing : 0)
+      pulled = (swung_step * step_size) + @shift + (feel.pull / DurationCalculator::TICKS_PER_STEP.to_f)
+      [pulled, [@shift, 0].min].max
     end
 
     private

@@ -5,6 +5,7 @@ module Archaeopteryx
     attr_reader :instruments
 
     def generate_beats(bar: 0)
+      Timeline.reach(bar)
       automated = events_of(Automation.all, bar)
       without_lanes_of(automated, events_of(Instrument.all, bar)) + automated
     end
